@@ -7,9 +7,24 @@ if (!isset($_SESSION['admin_logged_in'])) {
     exit();
 }
 
+// Set default date to today, but allow selection of other dates
+$default_date = date('Y-m-d');
+$selected_date = $_GET['date'] ?? $default_date;
+
 // Handle filters and search
 $whereClause = "WHERE 1=1";
 $params = [];
+
+// Apply date filter - if no date selected, default to today
+if (isset($_GET['date']) && !empty($_GET['date'])) {
+    $whereClause .= " AND date = ?";
+    $params[] = $selected_date;
+} else {
+    // Default to today's records
+    $whereClause .= " AND date = ?";
+    $params[] = $default_date;
+    $selected_date = $default_date; // Ensure selected_date is set to today
+}
 
 if (isset($_GET['search']) && !empty($_GET['search'])) {
     $whereClause .= " AND (name LIKE ? OR status LIKE ?)";
@@ -18,36 +33,60 @@ if (isset($_GET['search']) && !empty($_GET['search'])) {
     $params[] = $searchTerm;
 }
 
-if (isset($_GET['date']) && !empty($_GET['date'])) {
-    $whereClause .= " AND date = ?";
-    $params[] = $_GET['date'];
-}
-
 if (isset($_GET['status']) && !empty($_GET['status'])) {
     $whereClause .= " AND status = ?";
     $params[] = $_GET['status'];
 }
 
-// Fetch attendance records
-$stmt = $pdo->prepare("SELECT id, name, status, date, time, ip_address FROM attendance $whereClause ORDER BY date DESC, time DESC");
+// Fetch attendance records with departure_time
+$stmt = $pdo->prepare("SELECT id, name, status, date, time, departure_time, ip_address FROM attendance $whereClause ORDER BY date DESC, time DESC");
 $stmt->execute($params);
 $records = $stmt->fetchAll();
+
+// Get unique dates for the date dropdown
+$dates_stmt = $pdo->prepare("SELECT DISTINCT date FROM attendance ORDER BY date DESC");
+$dates_stmt->execute();
+$available_dates = $dates_stmt->fetchAll();
+
+// Calculate statistics
+$total_records = count($records);
+$staff_count = 0;
+$intern_count = 0;
+$present_count = 0;
+$completed_count = 0;
+
+foreach ($records as $record) {
+    if ($record['status'] === 'Staff') $staff_count++;
+    if ($record['status'] === 'Intern') $intern_count++;
+    if (empty($record['departure_time'])) $present_count++;
+    if (!empty($record['departure_time'])) $completed_count++;
+}
 
 // Export functionality
 if (isset($_GET['export']) && $_GET['export'] == 'csv') {
     header('Content-Type: text/csv');
-    header('Content-Disposition: attachment; filename="attendance_' . date('Y-m-d') . '.csv"');
+    header('Content-Disposition: attachment; filename="attendance_' . $selected_date . '.csv"');
     
     $output = fopen('php://output', 'w');
-    fputcsv($output, ['ID', 'Name', 'Status', 'Date', 'Time', 'IP Address']);
+    fputcsv($output, ['ID', 'Name', 'Status', 'Date', 'Arrival Time', 'Departure Time', 'Duration', 'IP Address']);
     
     foreach ($records as $record) {
+        $duration = '';
+        if (!empty($record['departure_time'])) {
+            $arrival = new DateTime($record['time']);
+            $departure = new DateTime($record['departure_time']);
+            $duration_obj = $arrival->diff($departure);
+            $duration = $duration_obj->format('%hh %im');
+        }
+        
         fputcsv($output, [
             $record['id'],
             $record['name'],
             $record['status'],
             $record['date'],
             $record['time'],
+            $record['departure_time'] ?? '',
+            $duration,
             $record['ip_address'] ?? 'N/A',
         ]);
     }
@@ -83,6 +122,30 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
         .stats-card:hover {
             transform: translateY(-2px);
         }
+        .today-badge {
+            background-color: #28a745;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            margin-left: 5px;
+        }
+        .today-option {
+            font-weight: bold;
+            color: #28a745;
+        }
+        .present-badge {
+            background-color: #ffc107;
+            color: #000;
+        }
+        .completed-badge {
+            background-color: #28a745;
+            color: white;
+        }
+        .duration-cell {
+            font-weight: bold;
+            color: #17a2b8;
+        }
     </style>
 </head>
 <body>
@@ -107,60 +170,59 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
         <div class="container mt-4">
             <!-- Statistics Cards -->
             <div class="row mb-4">
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <div class="card stats-card bg-primary text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-users fa-2x mb-2"></i>
-                            <h4><?php echo count($records); ?></h4>
-                            <p class="mb-0">Total Records</p>
+                            <h4><?php echo $total_records; ?></h4>
+                            <p class="mb-0">
+                                <?php echo ($selected_date === $default_date) ? "Today's Records" : "Selected Records"; ?>
+                            </p>
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
+                    <div class="card stats-card bg-warning text-dark">
+                        <div class="card-body text-center">
+                            <i class="fas fa-user-clock fa-2x mb-2"></i>
+                            <h4><?php echo $present_count; ?></h4>
+                            <p class="mb-0">Present</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2">
                     <div class="card stats-card bg-success text-white">
                         <div class="card-body text-center">
+                            <i class="fas fa-check-circle fa-2x mb-2"></i>
+                            <h4><?php echo $completed_count; ?></h4>
+                            <p class="mb-0">Completed</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card stats-card bg-info text-white">
+                        <div class="card-body text-center">
                             <i class="fas fa-user-tie fa-2x mb-2"></i>
-                            <h4>
-                                <?php
-                                $staff_count = 0;
-                                foreach ($records as $record) {
-                                    if ($record['status'] === 'Staff') $staff_count++;
-                                }
-                                echo $staff_count;
-                                ?>
-                            </h4>
+                            <h4><?php echo $staff_count; ?></h4>
                             <p class="mb-0">Staff</p>
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3">
-                    <div class="card stats-card bg-info text-white">
+                <div class="col-md-2">
+                    <div class="card stats-card bg-secondary text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-user-graduate fa-2x mb-2"></i>
-                            <h4>
-                                <?php
-                                $intern_count = 0;
-                                foreach ($records as $record) {
-                                    if ($record['status'] === 'Intern') $intern_count++;
-                                }
-                                echo $intern_count;
-                                ?>
-                            </h4>
+                            <h4><?php echo $intern_count; ?></h4>
                             <p class="mb-0">Interns</p>
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3">
-                    <div class="card stats-card bg-warning text-white">
+                <div class="col-md-2">
+                    <div class="card stats-card bg-dark text-white">
                         <div class="card-body text-center">
                             <i class="fas fa-calendar-day fa-2x mb-2"></i>
-                            <h4>
-                                <?php
-                                $unique_dates = array_unique(array_column($records, 'date'));
-                                echo count($unique_dates);
-                                ?>
-                            </h4>
-                            <p class="mb-0">Days Recorded</p>
+                            <h4><?php echo count($available_dates); ?></h4>
+                            <p class="mb-0">Total Days</p>
                         </div>
                     </div>
                 </div>
@@ -176,9 +238,19 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
                                onkeyup="if (this.value.length >= 2 || this.value.length === 0) this.form.submit();">
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label"><i class="fas fa-calendar me-1"></i>Date</label>
-                        <input type="date" class="form-control auto-submit" name="date" 
-                               value="<?php echo $_GET['date'] ?? ''; ?>">
+                        <label class="form-label"><i class="fas fa-calendar me-1"></i>Filter by Date</label>
+                        <select class="form-select auto-submit" name="date">
+                            <option value="" class="today-option" <?php echo ($selected_date === $default_date) ? 'selected' : ''; ?>>
+                                📅 Today (<?php echo date('M j, Y'); ?>)
+                            </option>
+                            <?php foreach ($available_dates as $date_row): ?>
+                                <?php if ($date_row['date'] !== $default_date): ?>
+                                    <option value="<?php echo $date_row['date']; ?>" <?php echo ($selected_date === $date_row['date']) ? 'selected' : ''; ?>>
+                                        <?php echo date('M j, Y', strtotime($date_row['date'])); ?>
+                                    </option>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label"><i class="fas fa-user-tag me-1"></i>Status</label>
@@ -190,9 +262,8 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
                     </div>
                     <div class="col-md-2">
                         <label class="form-label"><i class="fas fa-download me-1"></i>Export</label>
-                        <a href="?export=csv<?php 
+                        <a href="?export=csv&date=<?php echo $selected_date; ?><?php 
                             echo isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : ''; 
-                            echo isset($_GET['date']) ? '&date=' . $_GET['date'] : ''; 
                             echo isset($_GET['status']) ? '&status=' . $_GET['status'] : ''; 
                         ?>" class="btn btn-success w-100 export-btn">
                             <i class="fas fa-file-csv me-1"></i>CSV
@@ -200,19 +271,21 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
                     </div>
                 </form>
                 
-                <?php if (isset($_GET['search']) || isset($_GET['date']) || isset($_GET['status'])): ?>
+                <?php if (isset($_GET['search']) || isset($_GET['status']) || $selected_date !== $default_date): ?>
                 <div class="mt-3">
                     <a href="dashboard.php" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-times me-1"></i>Clear Filters
+                        <i class="fas fa-home me-1"></i>Show Today's Records
                     </a>
                     <small class="text-muted ms-2">
                         Showing <?php echo count($records); ?> records
                         <?php 
-                        if (isset($_GET['search']) && !empty($_GET['search'])) {
-                            echo " for search: '" . htmlspecialchars($_GET['search']) . "'";
+                        if ($selected_date === $default_date) {
+                            echo " for today";
+                        } else {
+                            echo " for " . date('M j, Y', strtotime($selected_date));
                         }
-                        if (isset($_GET['date']) && !empty($_GET['date'])) {
-                            echo " on date: " . htmlspecialchars($_GET['date']);
+                        if (isset($_GET['search']) && !empty($_GET['search'])) {
+                            echo " matching: '" . htmlspecialchars($_GET['search']) . "'";
                         }
                         if (isset($_GET['status']) && !empty($_GET['status'])) {
                             echo " with status: " . htmlspecialchars($_GET['status']);
@@ -226,16 +299,37 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
             <!-- Records Table -->
             <div class="card">
                 <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
-                    <h4 class="mb-0"><i class="fas fa-list me-2"></i>Attendance Records</h4>
-                    <span class="badge bg-light text-dark"><?php echo count($records); ?> records</span>
+                    <h4 class="mb-0">
+                        <i class="fas fa-list me-2"></i>
+                        <?php if ($selected_date === $default_date): ?>
+                            Today's Attendance Records
+                        <?php else: ?>
+                            Attendance Records for <?php echo date('M j, Y', strtotime($selected_date)); ?>
+                        <?php endif; ?>
+                    </h4>
+                    <div>
+                        <span class="badge bg-light text-dark me-2">Total: <?php echo $total_records; ?></span>
+                        <span class="badge bg-warning text-dark me-2">Present: <?php echo $present_count; ?></span>
+                        <span class="badge bg-success">Completed: <?php echo $completed_count; ?></span>
+                    </div>
                 </div>
                 <div class="card-body">
                     <?php if (empty($records)): ?>
                         <div class="text-center py-5">
                             <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
                             <h5 class="text-muted">No records found</h5>
-                            <p class="text-muted">Try adjusting your filters or search criteria</p>
-                            <a href="dashboard.php" class="btn btn-primary">Clear Filters</a>
+                            <p class="text-muted">
+                                <?php if ($selected_date === $default_date): ?>
+                                    No one has marked attendance today yet.
+                                <?php else: ?>
+                                    No attendance records for <?php echo date('M j, Y', strtotime($selected_date)); ?>.
+                                <?php endif; ?>
+                            </p>
+                            <?php if ($selected_date !== $default_date): ?>
+                                <a href="dashboard.php" class="btn btn-primary">
+                                    <i class="fas fa-calendar-day me-1"></i>Show Today's Records
+                                </a>
+                            <?php endif; ?>
                         </div>
                     <?php else: ?>
                         <div class="table-responsive">
@@ -246,7 +340,10 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
                                         <th>Name</th>
                                         <th>Status</th>
                                         <th>Date</th>
-                                        <th>Time</th>
+                                        <th>Arrival Time</th>
+                                        <th>Departure Time</th>
+                                        <th>Duration</th>
+                                        <th>Day Status</th>
                                         <th>IP Address</th>
                                     </tr>
                                 </thead>
@@ -261,8 +358,54 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
                                                     <?php echo $record['status']; ?>
                                                 </span>
                                             </td>
-                                            <td><?php echo date('M j, Y', strtotime($record['date'])); ?></td>
-                                            <td><?php echo date('g:i A', strtotime($record['time'])); ?></td>
+                                            <td>
+                                                <?php echo date('M j, Y', strtotime($record['date'])); ?>
+                                                <?php if ($record['date'] === $default_date): ?>
+                                                    <span class="today-badge">Today</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <span class="text-success">
+                                                    <i class="fas fa-sign-in-alt me-1"></i>
+                                                    <?php echo date('g:i A', strtotime($record['time'])); ?>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <?php if (!empty($record['departure_time'])): ?>
+                                                    <span class="text-danger">
+                                                        <i class="fas fa-sign-out-alt me-1"></i>
+                                                        <?php echo date('g:i A', strtotime($record['departure_time'])); ?>
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="text-muted">
+                                                        <i class="fas fa-clock me-1"></i>
+                                                        Still present
+                                                    </span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="duration-cell">
+                                                <?php if (!empty($record['departure_time'])): ?>
+                                                    <?php
+                                                    $arrival = new DateTime($record['time']);
+                                                    $departure = new DateTime($record['departure_time']);
+                                                    $duration = $arrival->diff($departure);
+                                                    echo $duration->format('%hh %im');
+                                                    ?>
+                                                <?php else: ?>
+                                                    <span class="text-warning">-</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?php if (empty($record['departure_time'])): ?>
+                                                    <span class="badge bg-warning text-dark">
+                                                        <i class="fas fa-user-clock me-1"></i>Present
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="badge bg-success">
+                                                        <i class="fas fa-check-circle me-1"></i>Completed
+                                                    </span>
+                                                <?php endif; ?>
+                                            </td>
                                             <td><code><?php echo $record['ip_address'] ?? 'N/A'; ?></code></td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -274,8 +417,8 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
             </div>
             
             <div class="text-center mt-4">
-                <a href="index.php" class="btn btn-outline-primary">
-                    <i class="fas fa-home me-1"></i>Back to Home
+                <a href="form.php" class="btn btn-outline-primary">
+                    <i class="fas fa-arrow-left me-1"></i>Back to Attendance Form
                 </a>
             </div>
         </div>
@@ -283,7 +426,7 @@ if (isset($_GET['export']) && $_GET['export'] == 'csv') {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Auto-submit form when dropdown or date changes
+        // Auto-submit form when dropdown changes
         document.addEventListener('DOMContentLoaded', function() {
             const autoSubmitElements = document.querySelectorAll('.auto-submit');
             
