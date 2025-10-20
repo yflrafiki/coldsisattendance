@@ -1,0 +1,49 @@
+.form{
+    width: 400px;
+    border: 1px solid blue;
+    border-radius: 8px;
+    -webkit-border-radius: 8px;
+    -moz-border-radius: 8px;
+    -ms-border-radius: 8px;
+    -o-border-radius: 8px;
+}
+.scan{
+  background-color: white;
+  border-radius: 10px;
+  -webkit-border-radius: 10px;
+  -moz-border-radius: 10px;
+  -ms-border-radius: 10px;
+  -o-border-radius: 10px;
+}
+.scan:hover{
+    color: black;
+    background-color: blue;
+    border: 1px solid white;
+}
+.scan1{
+    background-color: white;
+    /*height: 30px;
+    width: 120px;
+    */border-radius: 10px;
+    
+}
+.scan1:hover{
+    color: black;
+    background-color: blue;
+    border: 1px solid white;
+}
+.scan2{
+    background-color: white;
+    /*height: 30px;
+    width: 120px;
+    */border-radius: 10px;
+}
+.scan2:hover{
+    color: black;
+    background-color: blue;
+    border: 1px solid white; 
+}
+
+.cont {
+    padding-left: 500px;
+}

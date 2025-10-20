@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <title>Admin login</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="Admin.css">
+   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+   
+</head>
+<body>
+<nav class="navbar navbar-expand-lg bg-body-tertiary">
+  <div class="container-fluid bg-primary">
+    <a href="" class="navbar-brand connect">
+        <p class="text-light">QR Attendance System</p>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class=" conts collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav m-auto mb-2 mb-lg-0 gap-3">
+        <li class="nav-item">
+          <a class="nav-link active  scan m home text-light d-flex justify-content-center" aria-current="page" href="#">QR scan</a>
+        </li>
+        <li class="nav-item place">
+          <a class="nav-link m  scan1  d-flex justify-content-center    text-light" href="#">Manual Entry</a>
+        </li>
+         <li class="nav-item place">
+          <a class="nav-link m scan2 d-flex justify-content-center text-light" href="#">Admin Login</a>
+        </li>
+      </ul>
+    </nav>
+
+
+
+
+
+  <!-- <nav class="navbar navbar-expand-lg bg-body-tertiary">
+  <div class="container-fluid bg-primary">
+    <a href="" class="navbar-brand connect">
+        <p class="fw-bold text-light ">QR Attendance System</p>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="conts collapse navbar-collapse" id="navbarSupportedContent "class="d-flex justify-content-end">
+      <ul class="navbar-nav m-auto mb-2 mb-lg-0 gap-3">
+        <li class="nav-item">
+          <a class="nav-link active scan text-light d-flex " aria-current="page" href="#">QR Scan</a>
+        </li>
+        <li class="nav-item place">
+          <a class="nav-link active scan1  text-light d-flex " href="#">Manual Entry</a>
+        </li>
+         <li class="nav-item place">
+          <a class="nav-link   scan2 text-light d-flex  " href="#">Admin Login</a>
+        </li>
+      </ul>
+     </nav> -->
+    </div>
+   <div class="container-fluid ">
+    <div class="row">
+        <div class="col-12 d-flex justify-content-center mt-5">
+            <div class="form p-3 mt-3 d-flex justify-content-center">
+             <form action="">
+                  <i class="fa-solid fa-lock icon text-center text-primary p-3 fs-5 "></i>
+                     <p class="text-center text-primary ">Admin Login</p>
+                     <p class="text-muted text-center ">Enter your credentials to access your admin dashboard</p>
+                    <h6>UserName</h6>
+                    <div class="form-floating">
+                        <input type="text" id="text" placeholder="Enter your name" class="form-control">
+                        <label for="text" class="oem-label"><i class="fa-solid fa-user m-2"></i>Enter username</label>
+                    </div>
+                    <h6>password</h6>
+                    <div class="form-floating">
+                        <input type="text" id="text" placeholder="Enter password" class="form-control">
+                        <label for="text" class="oem-label"><i class="fa-solid fa-lock m-2"></i>Enter password <i class="fa-regular fa-eye m-2"></i></label>
+                        <p><button type="button" class="btn btn-primary w-100 mt-4">Sign in</button></p>
+                    </div> 
+                       <div class="cont p-3">
+                        <p class="text-muted">Demo Credentials:</p>
+                        <p class=""><b>Username:</b> admin</p>
+                        <p class=""><b>password:</b> admin123</p>
+                        
+                       </div>
+
+             </form>
+            </div>
+        </div>
+    </div>
+   </div>
+  
+                    
+</body>
+</html>
